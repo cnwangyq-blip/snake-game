@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>轻量贪吃蛇</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="topbar" aria-label="游戏状态">
+        <div>
+          <span>分数</span>
+          <strong id="score">0</strong>
+        </div>
+        <div>
+          <span>等级</span>
+          <strong id="level">1</strong>
+        </div>
+        <div>
+          <span>工具</span>
+          <strong id="tools">0</strong>
+        </div>
+        <div>
+          <span>模式</span>
+          <strong id="modeName">基础</strong>
+        </div>
+      </section>
+
+      <section class="board-wrap" aria-label="贪吃蛇棋盘">
+        <canvas id="game" width="640" height="640" aria-label="游戏画布"></canvas>
+        <div class="overlay" id="overlay">
+          <div class="dialog">
+            <h1 id="overlayTitle">轻量贪吃蛇</h1>
+            <p id="overlayText">选择模式后开始，方向键或 WASD 控制移动。</p>
+            <button class="primary" id="overlayButton" type="button">开始游戏</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="controls" aria-label="游戏控制">
+        <div class="mode-switch" role="group" aria-label="模式选择">
+          <button class="active" id="basicMode" type="button">基础版</button>
+          <button id="advancedMode" type="button">加强版</button>
+        </div>
+        <div class="actions">
+          <button id="startPause" type="button">开始</button>
+          <button id="restart" type="button">重开</button>
+        </div>
+      </section>
+
+      <section class="touch-pad" aria-label="方向控制">
+        <button data-dir="up" type="button">↑</button>
+        <button data-dir="left" type="button">←</button>
+        <button data-dir="down" type="button">↓</button>
+        <button data-dir="right" type="button">→</button>
+      </section>
+    </main>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
