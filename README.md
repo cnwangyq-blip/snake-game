@@ -19,6 +19,14 @@ python3 -m http.server 4174
 
 然后访问 `http://localhost:4174/`。
 
+## 在线游玩
+
+代码发布到 GitHub 后，可以通过 GitHub Pages 访问：
+
+https://cnwangyq-blip.github.io/snake-game/
+
+如果页面还打不开，稍等 1-2 分钟，等待 GitHub Actions 完成发布。
+
 ## 版本
 
 当前版本：`1.0.0`
