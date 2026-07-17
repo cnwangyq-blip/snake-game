@@ -12,6 +12,7 @@ const ui = {
   overlayButton: document.querySelector("#overlayButton"),
   basicMode: document.querySelector("#basicMode"),
   advancedMode: document.querySelector("#advancedMode"),
+  cafeteriaMode: document.querySelector("#cafeteriaMode"),
   startPause: document.querySelector("#startPause"),
   restart: document.querySelector("#restart"),
 };
@@ -25,8 +26,19 @@ const dirs = {
   right: { x: 1, y: 0 },
 };
 
+const cafeteriaFoods = [
+  { name: "砂锅", icon: "🍲", plate: "#f0b24a", accent: "#b84c32" },
+  { name: "炒饭", icon: "🍚", plate: "#f7d87a", accent: "#4f8c4a" },
+  { name: "面条", icon: "🍜", plate: "#f3c66b", accent: "#c0553b" },
+  { name: "鱼", icon: "🐟", plate: "#77b6d8", accent: "#236e8e" },
+];
+
 let state;
 let timer = null;
+
+function randomCafeteriaFood() {
+  return cafeteriaFoods[Math.floor(Math.random() * cafeteriaFoods.length)];
+}
 
 function createState(mode = "basic") {
   return {
@@ -38,7 +50,7 @@ function createState(mode = "basic") {
     ],
     direction: dirs.right,
     nextDirection: dirs.right,
-    food: { x: 14, y: 10 },
+    food: { x: 14, y: 10, item: mode === "cafeteria" ? randomCafeteriaFood() : null },
     mines: [],
     toolItems: [],
     score: 0,
@@ -103,7 +115,10 @@ function randomEmptyCell(extraBlocked = new Set()) {
 }
 
 function placeFood() {
-  state.food = randomEmptyCell();
+  state.food = {
+    ...randomEmptyCell(),
+    item: state.mode === "cafeteria" ? randomCafeteriaFood() : null,
+  };
 }
 
 function addMinePair() {
@@ -236,16 +251,27 @@ function restart(mode = state.mode) {
   updateUi();
   draw();
   ui.startPause.textContent = "开始";
-  const text =
-    mode === "advanced"
-      ? "进食升级会出现地雷和排雷工具，带着工具碰地雷可排雷并连升 5 级。"
-      : "普通贪吃蛇，吃食物升级加速，撞墙或撞自己结束。";
-  showOverlay(mode === "advanced" ? "加强版" : "基础版", text, "开始游戏");
+  const modeIntro = {
+    basic: {
+      title: "基础版",
+      text: "普通贪吃蛇，吃食物升级加速，撞墙或撞自己结束。",
+    },
+    advanced: {
+      title: "加强版",
+      text: "进食升级会出现地雷和排雷工具，带着工具碰地雷可排雷并连升 5 级。",
+    },
+    cafeteria: {
+      title: "食堂主题",
+      text: "食堂主题的基础玩法，去吃砂锅、炒饭、面条和鱼，升级加速。",
+    },
+  };
+  showOverlay(modeIntro[mode].title, modeIntro[mode].text, "开始游戏");
 }
 
 function switchMode(mode) {
   ui.basicMode.classList.toggle("active", mode === "basic");
   ui.advancedMode.classList.toggle("active", mode === "advanced");
+  ui.cafeteriaMode.classList.toggle("active", mode === "cafeteria");
   restart(mode);
 }
 
@@ -253,14 +279,40 @@ function updateUi() {
   ui.score.textContent = state.score;
   ui.level.textContent = state.level;
   ui.tools.textContent = state.tools;
-  ui.modeName.textContent = state.mode === "advanced" ? "加强" : "基础";
+  ui.modeName.textContent = {
+    basic: "基础",
+    advanced: "加强",
+    cafeteria: "食堂",
+  }[state.mode];
+  document.body.classList.toggle("cafeteria-theme", state.mode === "cafeteria");
 }
 
 function drawGrid() {
+  const colors =
+    state.mode === "cafeteria"
+      ? ["#f7e0ac", "#f2d08d", "#dbe8d3", "#f8f0db"]
+      : ["#dce7d4", "#cfdfc4"];
+
   for (let y = 0; y < grid; y += 1) {
     for (let x = 0; x < grid; x += 1) {
-      ctx.fillStyle = (x + y) % 2 === 0 ? "#dce7d4" : "#cfdfc4";
+      ctx.fillStyle =
+        state.mode === "cafeteria"
+          ? colors[(Math.floor(x / 2) + Math.floor(y / 2)) % colors.length]
+          : colors[(x + y) % colors.length];
       ctx.fillRect(x * tile, y * tile, tile, tile);
+    }
+  }
+
+  if (state.mode === "cafeteria") {
+    ctx.strokeStyle = "rgba(126, 91, 45, 0.16)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= grid; i += 4) {
+      ctx.beginPath();
+      ctx.moveTo(i * tile, 0);
+      ctx.lineTo(i * tile, canvas.height);
+      ctx.moveTo(0, i * tile);
+      ctx.lineTo(canvas.width, i * tile);
+      ctx.stroke();
     }
   }
 }
@@ -276,6 +328,11 @@ function drawRoundedCell(cell, color, inset = 4) {
 }
 
 function drawFood(cell) {
+  if (state.mode === "cafeteria") {
+    drawCafeteriaFood(cell);
+    return;
+  }
+
   const cx = cell.x * tile + tile / 2;
   const cy = cell.y * tile + tile / 2;
   ctx.fillStyle = "#d33f49";
@@ -286,6 +343,34 @@ function drawFood(cell) {
   ctx.beginPath();
   ctx.arc(cx - tile * 0.1, cy - tile * 0.12, tile * 0.09, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawCafeteriaFood(cell) {
+  const item = cell.item ?? cafeteriaFoods[0];
+  const cx = cell.x * tile + tile / 2;
+  const cy = cell.y * tile + tile / 2;
+
+  ctx.fillStyle = "rgba(88, 54, 24, 0.2)";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + tile * 0.24, tile * 0.3, tile * 0.08, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#fff9e8";
+  ctx.beginPath();
+  ctx.arc(cx, cy, tile * 0.36, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = item.plate;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, tile * 0.3, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = item.accent;
+  ctx.font = `${Math.floor(tile * 0.58)}px Apple Color Emoji, Segoe UI Emoji, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(item.icon, cx, cy + tile * 0.02);
 }
 
 function drawMine(cell) {
@@ -332,7 +417,9 @@ function draw() {
   state.toolItems.forEach(drawTool);
   state.mines.forEach(drawMine);
   state.snake.forEach((part, index) => {
-    drawRoundedCell(part, index === 0 ? "#102e21" : "#245d3b", index === 0 ? 3 : 5);
+    const headColor = state.mode === "cafeteria" ? "#6a3b1d" : "#102e21";
+    const bodyColor = state.mode === "cafeteria" ? "#2f7f5f" : "#245d3b";
+    drawRoundedCell(part, index === 0 ? headColor : bodyColor, index === 0 ? 3 : 5);
   });
 }
 
@@ -368,5 +455,6 @@ ui.startPause.addEventListener("click", startOrPause);
 ui.restart.addEventListener("click", () => restart());
 ui.basicMode.addEventListener("click", () => switchMode("basic"));
 ui.advancedMode.addEventListener("click", () => switchMode("advanced"));
+ui.cafeteriaMode.addEventListener("click", () => switchMode("cafeteria"));
 
 restart("basic");
