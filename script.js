@@ -13,6 +13,7 @@ const ui = {
   basicMode: document.querySelector("#basicMode"),
   advancedMode: document.querySelector("#advancedMode"),
   cafeteriaMode: document.querySelector("#cafeteriaMode"),
+  leijunMode: document.querySelector("#leijunMode"),
   startPause: document.querySelector("#startPause"),
   restart: document.querySelector("#restart"),
 };
@@ -35,9 +36,45 @@ const cafeteriaFoods = [
 
 let state;
 let timer = null;
+const leijunHeadImage = new Image();
+leijunHeadImage.src = "./assets/leijun-head.png";
+leijunHeadImage.addEventListener("load", () => {
+  if (state?.mode === "leijun") draw();
+});
+const leijunSong = new Audio("./assets/leijun-song.mp3");
+leijunSong.preload = "auto";
+let leijunSongAvailable = false;
+leijunSong.addEventListener("canplaythrough", () => {
+  leijunSongAvailable = true;
+});
+leijunSong.addEventListener("error", () => {
+  leijunSongAvailable = false;
+});
 
 function randomCafeteriaFood() {
   return cafeteriaFoods[Math.floor(Math.random() * cafeteriaFoods.length)];
+}
+
+function speakAreYouOk() {
+  if (!("speechSynthesis" in window)) return;
+
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance("are you OK");
+  utterance.lang = "en-US";
+  utterance.rate = 0.95;
+  utterance.pitch = 1.05;
+  utterance.volume = 1;
+  window.speechSynthesis.speak(utterance);
+}
+
+function playLeiJunAudio() {
+  if (!leijunSongAvailable && leijunSong.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+    speakAreYouOk();
+    return;
+  }
+
+  leijunSong.currentTime = 0;
+  leijunSong.play().catch(speakAreYouOk);
 }
 
 function createState(mode = "basic") {
@@ -195,6 +232,7 @@ function tick() {
     state.eaten += 1;
     state.level += 1;
     state.score += 10 + state.level * 2;
+    if (state.mode === "leijun" && state.eaten % 5 === 0) playLeiJunAudio();
     placeFood();
     syncHazards();
     resetLoopSpeed();
@@ -264,6 +302,10 @@ function restart(mode = state.mode) {
       title: "食堂主题",
       text: "食堂主题的基础玩法，去吃砂锅、炒饭、面条和鱼，升级加速。",
     },
+    leijun: {
+      title: "雷军模式",
+      text: "蛇头换成雷军头像，积分点是武汉热干面，每吃 5 个播放“友商是傻逼”音频。",
+    },
   };
   showOverlay(modeIntro[mode].title, modeIntro[mode].text, "开始游戏");
 }
@@ -272,6 +314,7 @@ function switchMode(mode) {
   ui.basicMode.classList.toggle("active", mode === "basic");
   ui.advancedMode.classList.toggle("active", mode === "advanced");
   ui.cafeteriaMode.classList.toggle("active", mode === "cafeteria");
+  ui.leijunMode.classList.toggle("active", mode === "leijun");
   restart(mode);
 }
 
@@ -283,22 +326,26 @@ function updateUi() {
     basic: "基础",
     advanced: "加强",
     cafeteria: "食堂",
+    leijun: "雷军",
   }[state.mode];
   document.body.classList.toggle("cafeteria-theme", state.mode === "cafeteria");
+  document.body.classList.toggle("leijun-theme", state.mode === "leijun");
 }
 
 function drawGrid() {
-  const colors =
-    state.mode === "cafeteria"
-      ? ["#f7e0ac", "#f2d08d", "#dbe8d3", "#f8f0db"]
-      : ["#dce7d4", "#cfdfc4"];
+  const palette = {
+    basic: ["#dce7d4", "#cfdfc4"],
+    advanced: ["#dce7d4", "#cfdfc4"],
+    cafeteria: ["#f7e0ac", "#f2d08d", "#dbe8d3", "#f8f0db"],
+    leijun: ["#f3f7fb", "#e4edf7", "#fff1df", "#e9f4ee"],
+  }[state.mode];
 
   for (let y = 0; y < grid; y += 1) {
     for (let x = 0; x < grid; x += 1) {
       ctx.fillStyle =
-        state.mode === "cafeteria"
-          ? colors[(Math.floor(x / 2) + Math.floor(y / 2)) % colors.length]
-          : colors[(x + y) % colors.length];
+        state.mode === "cafeteria" || state.mode === "leijun"
+          ? palette[(Math.floor(x / 2) + Math.floor(y / 2)) % palette.length]
+          : palette[(x + y) % palette.length];
       ctx.fillRect(x * tile, y * tile, tile, tile);
     }
   }
@@ -312,6 +359,17 @@ function drawGrid() {
       ctx.lineTo(i * tile, canvas.height);
       ctx.moveTo(0, i * tile);
       ctx.lineTo(canvas.width, i * tile);
+      ctx.stroke();
+    }
+  }
+
+  if (state.mode === "leijun") {
+    ctx.strokeStyle = "rgba(255, 103, 0, 0.16)";
+    ctx.lineWidth = 2;
+    for (let i = -grid; i < grid * 2; i += 5) {
+      ctx.beginPath();
+      ctx.moveTo(i * tile, 0);
+      ctx.lineTo((i + grid) * tile, canvas.height);
       ctx.stroke();
     }
   }
@@ -330,6 +388,11 @@ function drawRoundedCell(cell, color, inset = 4) {
 function drawFood(cell) {
   if (state.mode === "cafeteria") {
     drawCafeteriaFood(cell);
+    return;
+  }
+
+  if (state.mode === "leijun") {
+    drawHotDryNoodles(cell);
     return;
   }
 
@@ -371,6 +434,50 @@ function drawCafeteriaFood(cell) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(item.icon, cx, cy + tile * 0.02);
+}
+
+function drawHotDryNoodles(cell) {
+  const cx = cell.x * tile + tile / 2;
+  const cy = cell.y * tile + tile / 2;
+
+  ctx.fillStyle = "rgba(107, 57, 18, 0.22)";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + tile * 0.25, tile * 0.32, tile * 0.08, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#fff7e7";
+  ctx.beginPath();
+  ctx.roundRect(cx - tile * 0.35, cy - tile * 0.18, tile * 0.7, tile * 0.42, 8);
+  ctx.fill();
+
+  ctx.strokeStyle = "#ff7a1a";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx - tile * 0.28, cy - tile * 0.14);
+  ctx.quadraticCurveTo(cx, cy + tile * 0.06, cx + tile * 0.28, cy - tile * 0.14);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#c7872d";
+  ctx.lineWidth = 2;
+  for (let i = -2; i <= 2; i += 1) {
+    const offset = i * tile * 0.08;
+    ctx.beginPath();
+    ctx.moveTo(cx - tile * 0.2 + offset, cy - tile * 0.08);
+    ctx.quadraticCurveTo(cx + offset, cy + tile * 0.08, cx + tile * 0.2 + offset, cy);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#2f7f5f";
+  ctx.beginPath();
+  ctx.arc(cx + tile * 0.2, cy - tile * 0.04, tile * 0.05, 0, Math.PI * 2);
+  ctx.arc(cx - tile * 0.05, cy - tile * 0.09, tile * 0.04, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#8b4a16";
+  ctx.font = "8px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("热干面", cx, cy + tile * 0.19);
 }
 
 function drawMine(cell) {
@@ -417,10 +524,55 @@ function draw() {
   state.toolItems.forEach(drawTool);
   state.mines.forEach(drawMine);
   state.snake.forEach((part, index) => {
+    if (index === 0 && state.mode === "leijun") {
+      drawLeiJunHead(part);
+      return;
+    }
+
     const headColor = state.mode === "cafeteria" ? "#6a3b1d" : "#102e21";
-    const bodyColor = state.mode === "cafeteria" ? "#2f7f5f" : "#245d3b";
+    const bodyColor =
+      state.mode === "leijun" ? "#ff6700" : state.mode === "cafeteria" ? "#2f7f5f" : "#245d3b";
     drawRoundedCell(part, index === 0 ? headColor : bodyColor, index === 0 ? 3 : 5);
   });
+}
+
+function drawLeiJunHead(cell) {
+  const x = cell.x * tile + 2;
+  const y = cell.y * tile + 2;
+  const size = tile - 4;
+
+  ctx.fillStyle = "#ff6700";
+  ctx.beginPath();
+  ctx.roundRect(x, y, size, size, 9);
+  ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x + 2, y + 2, size - 4, size - 4, 8);
+  ctx.clip();
+
+  if (leijunHeadImage.complete && leijunHeadImage.naturalWidth > 0) {
+    const sourceSize = Math.min(leijunHeadImage.naturalWidth, leijunHeadImage.naturalHeight);
+    const sx = (leijunHeadImage.naturalWidth - sourceSize) / 2;
+    const sy = (leijunHeadImage.naturalHeight - sourceSize) / 2;
+    ctx.drawImage(leijunHeadImage, sx, sy, sourceSize, sourceSize, x + 2, y + 2, size - 4, size - 4);
+  } else {
+    ctx.fillStyle = "#fff1df";
+    ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
+    ctx.fillStyle = "#ff6700";
+    ctx.font = "bold 14px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("雷", x + size / 2, y + size / 2);
+  }
+
+  ctx.restore();
+
+  ctx.strokeStyle = "#ff6700";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x + 1, y + 1, size - 2, size - 2, 9);
+  ctx.stroke();
 }
 
 document.addEventListener("keydown", (event) => {
@@ -456,5 +608,6 @@ ui.restart.addEventListener("click", () => restart());
 ui.basicMode.addEventListener("click", () => switchMode("basic"));
 ui.advancedMode.addEventListener("click", () => switchMode("advanced"));
 ui.cafeteriaMode.addEventListener("click", () => switchMode("cafeteria"));
+ui.leijunMode.addEventListener("click", () => switchMode("leijun"));
 
 restart("basic");
